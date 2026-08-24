@@ -26,6 +26,14 @@ def test_opposite_sign_is_classified():
     assert result["misconception_code"] == "sign_when_transposing"
 
 
+def test_missing_division_is_explained_precisely():
+    result = diagnose("2x + 3 = 10", "x = 7")
+    assert result["misconception_code"] == "missing_divide"
+    assert result["misconception_label"] == "没有除以未知数的系数"
+    assert "对等式两边同时除以 2" in result["feedback"]
+    assert "得到 2x = 7" in result["feedback"]
+
+
 def test_parentheses_trigger_distribution_diagnosis():
     result = diagnose("2*(x + 3) = 14", "x = 5")
     assert result["misconception_code"] == "distribution"

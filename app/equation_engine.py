@@ -14,6 +14,7 @@ X = sp.Symbol("x")
 
 MISCONCEPTIONS = {
     "sign_when_transposing": ("移项符号错误", "移项不是把数字搬过去，而是等式两边执行相同的加减运算。"),
+    "missing_divide": ("没有除以未知数的系数", "你已经完成了移项，但还需要对等式两边同时除以未知数前的系数。"),
     "distribution": ("去括号错误", "括号外的系数要乘括号内的每一项，并特别注意负号。"),
     "fraction": ("分数运算错误", "先找公分母或用等式两边同乘分母，再进行后续运算。"),
     "arithmetic": ("基础运算错误", "你的解题方向接近正确，建议逐行验算正负号和四则运算。"),
@@ -95,6 +96,16 @@ def parse_student_value(answer: str) -> sp.Expr:
 def classify_misconception(question: str, submitted: sp.Expr, correct: sp.Expr, work: str) -> str:
     normalized_question = normalize(question)
     normalized_work = normalize(work)
+    equation = extract_equation(question)
+    left_text, right_text = equation.split("=", 1)
+    expression = sp.expand(_parse_expr(left_text) - _parse_expr(right_text))
+    coefficient = sp.simplify(expression.coeff(X))
+    constant = sp.simplify(expression.subs(X, 0))
+    # A common student path is: 2x + 3 = 10 -> 2x = 7 -> x = 7.
+    # The submitted answer equals the isolated right-hand side, but the
+    # student has not divided both sides by the coefficient of x.
+    if coefficient not in (1, -1) and sp.simplify(submitted + constant) == 0:
+        return "missing_divide"
     if sp.simplify(submitted + correct) == 0 and correct != 0:
         return "sign_when_transposing"
     if "(" in normalized_question and ")" in normalized_question:
@@ -134,6 +145,12 @@ def build_practice(misconception: str | None) -> list[dict[str, str]]:
             ("同类题", "2*x - 5 = 9", "x = 7"),
             ("复测题", "3*x + 7 = -2", "x = -3"),
         ]
+    elif misconception == "missing_divide":
+        items = [
+            ("引导题", "2x + 4 = 12", "x = 4"),
+            ("同类题", "3x - 6 = 9", "x = 5"),
+            ("复测题", "4x + 8 = 20", "x = 3"),
+        ]
     else:
         raw = [(1, 4, 10), (2, -5, 9), (3, 7, -2)]
         labels = ["引导题", "同类题", "复测题"]
@@ -160,10 +177,24 @@ def diagnose(question: str, student_answer: str, student_work: str = "") -> dict
         feedback = "答案正确。你已经能够独立解出这道方程，可以进入变式练习。"
     else:
         misconception_label, guidance = MISCONCEPTIONS[misconception_code]
-        feedback = (
-            f"你的答案是 {student_answer.strip()}，正确答案是 {solution.display}。"
-            f"初步判断：{misconception_label}。{guidance}"
-        )
+        if misconception_code == "missing_divide":
+            equation = extract_equation(question)
+            left_text, right_text = equation.split("=", 1)
+            expression = sp.expand(_parse_expr(left_text) - _parse_expr(right_text))
+            coefficient = sp.simplify(expression.coeff(X))
+            constant = sp.simplify(expression.subs(X, 0))
+            isolated = sp.simplify(-constant)
+            feedback = (
+                f"你已经把常数项移到等号另一边，得到 {sp.sstr(coefficient)}x = {sp.sstr(isolated)}，"
+                f"但还没有对等式两边同时除以 {sp.sstr(coefficient)}，所以把 x 直接写成了 {student_answer.strip()}。"
+                f"正确步骤是：{sp.sstr(coefficient)}x ÷ {sp.sstr(coefficient)} = "
+                f"{sp.sstr(isolated)} ÷ {sp.sstr(coefficient)}，所以 {solution.display}。"
+            )
+        else:
+            feedback = (
+                f"你的答案是 {student_answer.strip()}，正确答案是 {solution.display}。"
+                f"初步判断：{misconception_label}。{guidance}"
+            )
     return {
         "question": question.strip(),
         "student_answer": student_answer.strip(),
