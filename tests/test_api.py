@@ -31,3 +31,16 @@ def test_diagnosis_api(tmp_path: Path, monkeypatch):
         assert dashboard.status_code == 200
         assert len(dashboard.json()["recent_attempts"]) == 1
 
+        correct_response = client.post(
+            "/api/retest",
+            json={
+                "student_id": "test-student",
+                "question": "x + 4 = 10",
+                "student_answer": "x = 6",
+                "student_work": "引导题复测",
+            },
+        )
+        assert correct_response.status_code == 200
+
+        updated_mastery = client.get("/api/dashboard/test-student").json()["mastery"][0]
+        assert updated_mastery["last_misconception"] == data["misconception_label"]

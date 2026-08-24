@@ -146,7 +146,7 @@ def save_attempt(student_id: str, result: dict[str, Any], student_work: str) -> 
                 score=excluded.score,
                 total_attempts=excluded.total_attempts,
                 correct_attempts=excluded.correct_attempts,
-                last_misconception=excluded.last_misconception,
+                last_misconception=COALESCE(excluded.last_misconception, mastery.last_misconception),
                 next_review_at=excluded.next_review_at,
                 updated_at=excluded.updated_at
             """,
@@ -210,4 +210,3 @@ def save_upload(
             ),
         )
         return int(cursor.lastrowid)
-
